@@ -116,6 +116,26 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             }
             Text("${it.userName} $status")
         }
+        val mine = balances.find { it.userId == myId }?.netBalance
+        if (mine != null && mine.signum() != 0) {
+            // people on the opposite side: if I'm owed, those who owe (and vice versa)
+            balances.filter { it.netBalance.signum() == -mine.signum() }.forEach { other ->
+                val pay = mine.abs().min(other.netBalance.abs())
+                val iOwe = mine.signum() < 0
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            request {
+                                val from = if (iOwe) myId else other.userId
+                                val to = if (iOwe) other.userId else myId
+                                Api.service.createPayment(CreatePaymentRequest(groupId, from, to, pay))
+                            }
+                        }
+                    }
+                ) { Text(if (iOwe) "I paid ${other.userName} ₹$pay" else "${other.userName} paid me ₹$pay") }
+            }
+        }
 
         Spacer(Modifier.height(24.dp))
         Text("Expenses", style = MaterialTheme.typography.titleMedium)
