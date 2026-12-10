@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
                             Api.token = current.token
                             GroupsScreen(
                                 userName = current.name,
+                                userId = current.userId,
                                 onLogout = {
                                     scope.launch {
                                         tokenStore.clear()

@@ -1,0 +1,118 @@
+package com.sakib.splitsense
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import java.io.IOException
+
+@Composable
+fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
+    var group by remember { mutableStateOf<Group?>(null) }
+    var expenses by remember { mutableStateOf(listOf<Expense>()) }
+    var balances by remember { mutableStateOf(listOf<Balance>()) }
+    var description by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var memberId by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    BackHandler(onBack = onBack)   // phone's back button returns to the list
+
+    // runs a server call, then reloads the screen
+    suspend fun request(action: suspend () -> Unit) {
+        busy = true
+        error = null
+        try {
+            action()
+            group = Api.service.getGroup(groupId)
+            expenses = Api.service.getExpenses(groupId)
+            balances = Api.service.getBalances(groupId)
+        } catch (e: HttpException) {
+            if (e.code() == 401) onLogout()
+            else error = "Something went wrong (${e.code()})"
+        } catch (e: IOException) {
+            error = "Can't reach the server"
+        } finally {
+            busy = false
+        }
+    }
+
+    LaunchedEffect(groupId) { request {} }
+
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+        TextButton(onClick = onBack) { Text("Back") }
+        Text(group?.name ?: "Loading...", style = MaterialTheme.typography.headlineMedium)
+        Text("Members: " + group?.members.orEmpty().joinToString { it.name })
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        OutlinedTextField(
+            value = memberId, onValueChange = { memberId = it },
+            label = { Text("Add member by user ID") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = !busy && memberId.toLongOrNull() != null,
+            onClick = {
+                scope.launch {
+                    request {
+                        Api.service.addMember(groupId, AddMemberRequest(memberId.toLong()))
+                        memberId = ""
+                    }
+                }
+            }
+        ) { Text("Add member") }
+
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(
+            value = description, onValueChange = { description = it },
+            label = { Text("What was it for?") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = amount, onValueChange = { amount = it },
+            label = { Text("Amount you paid (₹)") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth()
+        )
+        // money must be above 0 with at most 2 decimal places
+        val value = amount.toBigDecimalOrNull()?.takeIf { it.signum() > 0 && it.scale() in 0..2 }
+        Button(
+            enabled = !busy && description.isNotBlank() && value != null,
+            onClick = {
+                scope.launch {
+                    request {
+                        Api.service.createExpense(CreateExpenseRequest(groupId, description.trim(), value!!, myId))
+                        description = ""
+                        amount = ""
+                    }
+                }
+            }
+        ) { Text("Add expense") }
+
+        Spacer(Modifier.height(24.dp))
+        Text("Balances", style = MaterialTheme.typography.titleMedium)
+        balances.forEach {
+            val status = when (it.netBalance.signum()) {
+                1 -> "gets back ₹${it.netBalance}"
+                -1 -> "owes ₹${it.netBalance.abs()}"
+                else -> "is settled"
+            }
+            Text("${it.userName} $status")
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text("Expenses", style = MaterialTheme.typography.titleMedium)
+        expenses.forEach { Text("${it.description}: ₹${it.amount}, paid by ${it.paidBy.name}") }
+    }
+}

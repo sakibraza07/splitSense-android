@@ -5,16 +5,20 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-import retrofit2.http.Body
-import retrofit2.http.GET
-import retrofit2.http.POST
+import retrofit2.http.*
+import java.math.BigDecimal
 
 data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val name: String, val email: String, val password: String)
 data class AuthResponse(val token: String, val userId: Long, val name: String, val email: String)
 data class ErrorResponse(val error: String?)
-data class Group(val id: Long, val name: String)
+data class Member(val id: Long, val name: String)
+data class Group(val id: Long, val name: String, val members: List<Member>)
 data class CreateGroupRequest(val name: String)
+data class AddMemberRequest(val userId: Long)
+data class Expense(val id: Long, val description: String, val amount: BigDecimal, val paidBy: Member)
+data class CreateExpenseRequest(val groupId: Long, val description: String, val amount: BigDecimal, val paidById: Long)
+data class Balance(val userId: Long, val userName: String, val netBalance: BigDecimal)
 
 interface ApiService {
     @POST("api/auth/login")
@@ -28,6 +32,21 @@ interface ApiService {
 
     @POST("api/groups")
     suspend fun createGroup(@Body body: CreateGroupRequest): Group
+
+    @GET("api/groups/{id}")
+    suspend fun getGroup(@Path("id") id: Long): Group
+
+    @POST("api/groups/{id}/members")
+    suspend fun addMember(@Path("id") id: Long, @Body body: AddMemberRequest): Group
+
+    @GET("api/expenses/group/{id}")
+    suspend fun getExpenses(@Path("id") id: Long): List<Expense>
+
+    @GET("api/expenses/group/{id}/balances")
+    suspend fun getBalances(@Path("id") id: Long): List<Balance>
+
+    @POST("api/expenses")
+    suspend fun createExpense(@Body body: CreateExpenseRequest): Expense
 }
 
 object Api {
