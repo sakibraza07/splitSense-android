@@ -4,54 +4,60 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import com.sakib.splitsense.ui.theme.SplitSenseTheme
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val tokenStore = TokenStore(applicationContext)
         setContent {
             SplitSenseTheme {
+                var user by remember { mutableStateOf<AuthResponse?>(null) }
+                var checking by remember { mutableStateOf(true) }
+                val scope = rememberCoroutineScope()
+
+                LaunchedEffect(Unit) {
+                    user = tokenStore.load()
+                    checking = false
+                }
+
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                    val current = user
+                    val padded = Modifier.padding(innerPadding)
+                    when {
+                        checking -> {}
+                        current == null -> LoginScreen(
+                            onLoggedIn = { res ->
+                                scope.launch {
+                                    tokenStore.save(res)
+                                    user = res
+                                }
+                            },
+                            modifier = padded
+                        )
+                        else -> {
+                            Api.token = current.token
+                            GroupsScreen(
+                                userName = current.name,
+                                onLogout = {
+                                    scope.launch {
+                                        tokenStore.clear()
+                                        Api.token = null
+                                        user = null
+                                    }
+                                },
+                                modifier = padded
+                            )
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    var result by remember { mutableStateOf("Calling backend...") }
-    LaunchedEffect(Unit) {
-        result = try {
-            val res = Api.service.login(LoginRequest("test@splitsense.com", "test1234"))
-            "Logged in as ${res.name} (id ${res.userId})"
-        } catch (e: Exception) {
-            "Error: ${e.message}"
-        }
-    }
-    Text(text = result, modifier = modifier)
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    SplitSenseTheme {
-        Greeting("Android")
     }
 }
