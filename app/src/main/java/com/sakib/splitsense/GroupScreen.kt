@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.google.gson.Gson
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
@@ -21,7 +22,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     var balances by remember { mutableStateOf(listOf<Balance>()) }
     var description by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var memberId by remember { mutableStateOf("") }
+    var memberEmail by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -39,7 +40,12 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             balances = Api.service.getBalances(groupId)
         } catch (e: HttpException) {
             if (e.code() == 401) onLogout()
-            else error = "Something went wrong (${e.code()})"
+            else {
+                // show the server's own message if it sent one
+                val body = e.response()?.errorBody()?.string()
+                error = runCatching { Gson().fromJson(body, ErrorResponse::class.java).error }.getOrNull()
+                    ?: "Something went wrong (${e.code()})"
+            }
         } catch (e: IOException) {
             error = "Can't reach the server"
         } finally {
@@ -56,18 +62,18 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         OutlinedTextField(
-            value = memberId, onValueChange = { memberId = it },
-            label = { Text("Add member by user ID") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            value = memberEmail, onValueChange = { memberEmail = it },
+            label = { Text("Add member by email") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth()
         )
         Button(
-            enabled = !busy && memberId.toLongOrNull() != null,
+            enabled = !busy && memberEmail.isNotBlank(),
             onClick = {
                 scope.launch {
                     request {
-                        Api.service.addMember(groupId, AddMemberRequest(memberId.toLong()))
-                        memberId = ""
+                        Api.service.addMember(groupId, AddMemberRequest(memberEmail.trim()))
+                        memberEmail = ""
                     }
                 }
             }
