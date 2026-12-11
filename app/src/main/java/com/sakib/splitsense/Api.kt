@@ -7,7 +7,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.math.BigDecimal
-
+import java.util.concurrent.TimeUnit
 data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val name: String, val email: String, val password: String)
 data class AuthResponse(val token: String, val userId: Long, val name: String, val email: String)
@@ -71,12 +71,15 @@ object Api {
     }
 
     private val client = OkHttpClient.Builder()
+        .connectTimeout(90, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
         .addInterceptor(authInterceptor)
         .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
         .build()
 
     val service: ApiService = Retrofit.Builder()
-        .baseUrl("http://10.0.2.2:8080/")
+        .baseUrl("https://splitsense-cnq8.onrender.com/")
         .client(client)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
