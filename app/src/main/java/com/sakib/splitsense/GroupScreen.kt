@@ -1,5 +1,7 @@
 package com.sakib.splitsense
 
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     BackHandler(onBack = onBack)   // phone's back button returns to the list
 
@@ -59,6 +62,24 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         TextButton(onClick = onBack) { Text("Back") }
         Text(group?.name ?: "Loading...", style = MaterialTheme.typography.headlineMedium)
         Text("Members: " + group?.members.orEmpty().joinToString { it.name })
+        Button(
+            enabled = !busy && group != null,
+            onClick = {
+                scope.launch {
+                    request {
+                        val code = Api.service.getInvite(groupId).code
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Join my group \"${group?.name}\" on SplitSense. Invite code: $code"
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share invite"))
+                    }
+                }
+            }
+        ) { Text("Share invite") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         OutlinedTextField(

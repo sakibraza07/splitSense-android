@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.google.gson.Gson
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
@@ -16,6 +17,7 @@ import java.io.IOException
 fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier: Modifier = Modifier) {
     var groups by remember { mutableStateOf(listOf<Group>()) }
     var newName by remember { mutableStateOf("") }
+    var joinCode by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var openId by remember { mutableStateOf<Long?>(null) }   // which group is open
     val scope = rememberCoroutineScope()
@@ -31,7 +33,9 @@ fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier:
             block()
         } catch (e: HttpException) {
             if (e.code() == 401) onLogout()
-            else error = "Something went wrong (${e.code()})"
+            else error = runCatching {
+                Gson().fromJson(e.response()?.errorBody()?.string(), ErrorResponse::class.java).error
+            }.getOrNull() ?: "Something went wrong (${e.code()})"
         } catch (e: IOException) {
             error = "Can't reach the server"
         }
@@ -59,6 +63,24 @@ fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier:
                 }
             }
         ) { Text("Create group") }
+
+        OutlinedTextField(
+            value = joinCode, onValueChange = { joinCode = it },
+            label = { Text("Invite code") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = joinCode.isNotBlank(),
+            onClick = {
+                scope.launch {
+                    request {
+                        val joined = Api.service.joinGroup(JoinGroupRequest(joinCode.trim()))
+                        groups = groups.filter { it.id != joined.id } + joined  // no duplicates
+                        joinCode = ""
+                    }
+                }
+            }
+        ) { Text("Join group") }
 
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 

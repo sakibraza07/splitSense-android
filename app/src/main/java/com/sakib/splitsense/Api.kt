@@ -21,6 +21,8 @@ data class CreateExpenseRequest(val groupId: Long, val description: String, val 
 data class Balance(val userId: Long, val userName: String, val netBalance: BigDecimal)
 data class CreatePaymentRequest(val groupId: Long, val fromUserId: Long, val toUserId: Long, val amount: BigDecimal)
 data class Payment(val id: Long)
+data class InviteCode(val code: String)
+data class JoinGroupRequest(val code: String)
 interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
@@ -41,6 +43,12 @@ interface ApiService {
 
     @POST("api/groups/{id}/members")
     suspend fun addMember(@Path("id") id: Long, @Body body: AddMemberRequest): Group
+
+    @GET("api/groups/{id}/invite")
+    suspend fun getInvite(@Path("id") id: Long): InviteCode
+
+    @POST("api/groups/join")
+    suspend fun joinGroup(@Body body: JoinGroupRequest): Group
 
     @GET("api/expenses/group/{id}")
     suspend fun getExpenses(@Path("id") id: Long): List<Expense>
