@@ -27,6 +27,8 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
 
+    @GET("health")
+    suspend fun health(): okhttp3.ResponseBody
     @POST("api/auth/register")
     suspend fun register(@Body body: RegisterRequest): AuthResponse
 
@@ -60,8 +62,10 @@ interface ApiService {
     suspend fun createExpense(@Body body: CreateExpenseRequest): Expense
 }
 
+
 object Api {
     var token: String? = null
+
 
     // adds the token to every request before it's sent
     private val authInterceptor = Interceptor { chain ->
@@ -75,7 +79,7 @@ object Api {
         .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(90, TimeUnit.SECONDS)
         .addInterceptor(authInterceptor)
-        .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
+        .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.NONE })
         .build()
 
     val service: ApiService = Retrofit.Builder()

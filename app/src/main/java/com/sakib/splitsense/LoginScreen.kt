@@ -1,7 +1,9 @@
 package com.sakib.splitsense
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -10,11 +12,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 
 @Composable
 fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifier) {
@@ -29,6 +30,11 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
     val canSubmit = !loading && email.isNotBlank() && password.isNotBlank() &&
             (!isRegister || name.isNotBlank())
 
+    // Wake the server as soon as this screen opens
+    LaunchedEffect(Unit) {
+        try { Api.service.health() } catch (_: Exception) { }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -36,7 +42,6 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
-
     ) {
         Text(
             if (isRegister) "Create account" else "Log in to SplitSense",
@@ -89,7 +94,7 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
                     } catch (e: HttpException) {
                         error = readError(e)
                     } catch (e: IOException) {
-                        error = "Can't reach the server. Is the backend running?"
+                        error = "Can't reach the server. Check your internet and try again."
                     } finally {
                         loading = false
                     }
@@ -102,12 +107,31 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
             else Text(if (isRegister) "Sign up" else "Log in")
         }
 
+        SlowLoadingNote(loading)
+
         TextButton(
             onClick = { isRegister = !isRegister; error = null },
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
             Text(if (isRegister) "Already have an account? Log in" else "New here? Create an account")
         }
+    }
+}
+
+// Shows a message if a request takes longer than 5 seconds
+@Composable
+fun SlowLoadingNote(isLoading: Boolean) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(isLoading) {
+        slow = false
+        if (isLoading) {
+            delay(5000)
+            slow = true
+        }
+    }
+    if (isLoading && slow) {
+        Spacer(Modifier.height(12.dp))
+        Text("Waking up the server, this can take up to a minute…")
     }
 }
 
