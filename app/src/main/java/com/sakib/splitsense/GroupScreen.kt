@@ -37,7 +37,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     var toDelete by remember { mutableStateOf<Expense?>(null) }
     var payments by remember { mutableStateOf(listOf<PaymentItem>()) }
 
-    var payWith by remember { mutableStateOf<String?>(null) }   // UPI ID just copied
+    var payWith by remember { mutableStateOf<Pair<String, String>?>(null) }   // copied UPI ID and amount
     var confirmDeleteGroup by remember { mutableStateOf(false) }
     var deleted by remember { mutableStateOf(false) }
 
@@ -227,7 +227,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                             TextButton(onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
-                                payWith = upiId
+                                payWith = upiId to pay.toPlainString()
                             }) { Text("Pay with UPI") }
                         }
                     }
@@ -251,7 +251,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             }
         ) { Text("Save UPI ID") }
 
-        payWith?.let { UpiAppDialog(it) { payWith = null } }
+        payWith?.let { (id, amt) -> UpiAppDialog(id, amt) { payWith = null } }
 
         Spacer(Modifier.height(24.dp))
         PaymentHistory(payments)
