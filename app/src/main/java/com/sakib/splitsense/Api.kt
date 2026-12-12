@@ -24,6 +24,15 @@ data class CreateExpenseRequest(
     val paidById: Long,
     val participantIds: List<Long>? = null
 )
+data class PaymentUser(val id: Long, val name: String)
+
+data class PaymentItem(
+    val id: Long,
+    val fromUser: PaymentUser,
+    val toUser: PaymentUser,
+    val amount: java.math.BigDecimal,
+    val paidAt: String
+)
 data class Balance(val userId: Long, val userName: String, val netBalance: BigDecimal)
 data class CreatePaymentRequest(val groupId: Long, val fromUserId: Long, val toUserId: Long, val amount: BigDecimal)
 data class Payment(val id: Long)
@@ -70,6 +79,8 @@ interface ApiService {
 
     @retrofit2.http.DELETE("api/expenses/{id}")
     suspend fun deleteExpense(@retrofit2.http.Path("id") id: Long): retrofit2.Response<Unit>
+    @GET("api/payments/group/{groupId}")
+    suspend fun getPayments(@Path("groupId") groupId: Long): List<PaymentItem>
 }
 
 

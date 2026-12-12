@@ -32,6 +32,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var toDelete by remember { mutableStateOf<Expense?>(null) }
+    var payments by remember { mutableStateOf(listOf<PaymentItem>()) }
 
     BackHandler(onBack = onBack)   // phone's back button returns to the list
 
@@ -44,6 +45,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             group = Api.service.getGroup(groupId)
             expenses = Api.service.getExpenses(groupId)
             balances = Api.service.getBalances(groupId)
+            payments = Api.service.getPayments(groupId)
         } catch (e: HttpException) {
             if (e.code() == 401) onLogout()
             else {
@@ -181,6 +183,9 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         }
 
         Spacer(Modifier.height(24.dp))
+        PaymentHistory(payments)
+
+        Spacer(Modifier.height(24.dp))
         Text("Expenses", style = MaterialTheme.typography.titleMedium)
         expenses.forEach { e ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,5 +214,6 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                     TextButton(onClick = { toDelete = null }) { Text("Cancel") }
                 }
             )
-        }    }
+        }
+    }
 }
