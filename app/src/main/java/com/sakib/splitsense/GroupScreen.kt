@@ -1,7 +1,6 @@
 package com.sakib.splitsense
 
 import android.content.Intent
-import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,7 +8,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
@@ -27,8 +28,10 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     var memberEmail by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var excluded by remember { mutableStateOf(setOf<Long>()) }   // unticked people
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var toDelete by remember { mutableStateOf<Expense?>(null) }
 
     BackHandler(onBack = onBack)   // phone's back button returns to the list
 
@@ -114,14 +117,33 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         )
         // money must be above 0 with at most 2 decimal places
         val value = amount.toBigDecimalOrNull()?.takeIf { it.signum() > 0 && it.scale() in 0..2 }
+
+        Text("Split between:")
+        val members = group?.members.orEmpty()
+        members.forEach { m ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = m.id !in excluded,
+                    onCheckedChange = { ticked ->
+                        excluded = if (ticked) excluded - m.id else excluded + m.id
+                    }
+                )
+                Text(m.name)
+            }
+        }
+        val sharers = members.map { it.id }.filter { it !in excluded }
+
         Button(
-            enabled = !busy && description.isNotBlank() && value != null,
+            enabled = !busy && description.isNotBlank() && value != null && sharers.isNotEmpty(),
             onClick = {
                 scope.launch {
                     request {
-                        Api.service.createExpense(CreateExpenseRequest(groupId, description.trim(), value!!, myId))
+                        Api.service.createExpense(
+                            CreateExpenseRequest(groupId, description.trim(), value!!, myId, sharers)
+                        )
                         description = ""
                         amount = ""
+                        excluded = emptySet()
                     }
                 }
             }
@@ -160,6 +182,32 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
 
         Spacer(Modifier.height(24.dp))
         Text("Expenses", style = MaterialTheme.typography.titleMedium)
-        expenses.forEach { Text("${it.description}: ₹${it.amount}, paid by ${it.paidBy.name}") }
-    }
+        expenses.forEach { e ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${e.description}: ₹${e.amount}, paid by ${e.paidBy.name}", Modifier.weight(1f))
+                TextButton(enabled = !busy, onClick = { toDelete = e }) { Text("Delete") }
+            }
+        }
+
+        toDelete?.let { e ->
+            AlertDialog(
+                onDismissRequest = { toDelete = null },
+                title = { Text("Delete expense?") },
+                text = { Text("${e.description}: ₹${e.amount}") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        toDelete = null
+                        scope.launch {
+                            request {
+                                val res = Api.service.deleteExpense(e.id)
+                                if (!res.isSuccessful) throw HttpException(res)
+                            }
+                        }
+                    }) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { toDelete = null }) { Text("Cancel") }
+                }
+            )
+        }    }
 }

@@ -17,12 +17,19 @@ data class Group(val id: Long, val name: String, val members: List<Member>)
 data class CreateGroupRequest(val name: String)
 data class AddMemberRequest(val email: String)
 data class Expense(val id: Long, val description: String, val amount: BigDecimal, val paidBy: Member)
-data class CreateExpenseRequest(val groupId: Long, val description: String, val amount: BigDecimal, val paidById: Long)
+data class CreateExpenseRequest(
+    val groupId: Long,
+    val description: String,
+    val amount: BigDecimal,
+    val paidById: Long,
+    val participantIds: List<Long>? = null
+)
 data class Balance(val userId: Long, val userName: String, val netBalance: BigDecimal)
 data class CreatePaymentRequest(val groupId: Long, val fromUserId: Long, val toUserId: Long, val amount: BigDecimal)
 data class Payment(val id: Long)
 data class InviteCode(val code: String)
 data class JoinGroupRequest(val code: String)
+
 interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
@@ -60,6 +67,9 @@ interface ApiService {
 
     @POST("api/expenses")
     suspend fun createExpense(@Body body: CreateExpenseRequest): Expense
+
+    @retrofit2.http.DELETE("api/expenses/{id}")
+    suspend fun deleteExpense(@retrofit2.http.Path("id") id: Long): retrofit2.Response<Unit>
 }
 
 
