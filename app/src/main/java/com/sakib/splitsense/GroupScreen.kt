@@ -1,5 +1,8 @@
 package com.sakib.splitsense
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -34,6 +37,10 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     var toDelete by remember { mutableStateOf<Expense?>(null) }
     var payments by remember { mutableStateOf(listOf<PaymentItem>()) }
 
+    var payWith by remember { mutableStateOf<String?>(null) }   // UPI ID just copied
+    var confirmDeleteGroup by remember { mutableStateOf(false) }
+    var deleted by remember { mutableStateOf(false) }
+
     BackHandler(onBack = onBack)   // phone's back button returns to the list
 
     // runs a server call, then reloads the screen
@@ -42,6 +49,10 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         error = null
         try {
             action()
+            if (deleted) {          // nothing left to reload
+                onBack()
+                return
+            }
             group = Api.service.getGroup(groupId)
             expenses = Api.service.getExpenses(groupId)
             balances = Api.service.getBalances(groupId)
@@ -161,26 +172,86 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             }
             Text("${it.userName} $status")
         }
-        val mine = balances.find { it.userId == myId }?.netBalance
-        if (mine != null && mine.signum() != 0) {
-            // people on the opposite side: if I'm owed, those who owe (and vice versa)
-            balances.filter { it.netBalance.signum() == -mine.signum() }.forEach { other ->
-                val pay = mine.abs().min(other.netBalance.abs())
-                val iOwe = mine.signum() < 0
-                Button(
-                    enabled = !busy,
-                    onClick = {
-                        scope.launch {
-                            request {
-                                val from = if (iOwe) myId else other.userId
-                                val to = if (iOwe) other.userId else myId
-                                Api.service.createPayment(CreatePaymentRequest(groupId, from, to, pay))
+        // who pays whom: match the biggest debts with the biggest credits,
+        // so the amounts never add up to more than anyone owes
+        val owers = balances.filter { it.netBalance.signum() < 0 }.sortedBy { it.netBalance }
+        val getters = balances.filter { it.netBalance.signum() > 0 }.sortedByDescending { it.netBalance }
+        val left = getters.map { it.netBalance }.toMutableList()
+        var i = 0
+        owers.forEach { from ->
+            var debt = from.netBalance.abs()
+            while (debt.signum() > 0 && i < getters.size) {
+                val to = getters[i]
+                val pay = debt.min(left[i])
+                debt -= pay
+                left[i] = left[i] - pay
+                if (left[i].signum() == 0) i++
+
+                if (from.userId == myId || to.userId == myId) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            enabled = !busy,
+                            onClick = {
+                                scope.launch {
+                                    request {
+                                        Api.service.createPayment(
+                                            CreatePaymentRequest(groupId, from.userId, to.userId, pay)
+                                        )
+                                    }
+                                }
                             }
+                        ) {
+                            Text(
+                                if (from.userId == myId) "I paid ${to.userName} ₹$pay"
+                                else "${from.userName} paid me ₹$pay"
+                            )
+                        }
+                        // only the person receiving the money can remind
+                        if (to.userId == myId) {
+                            TextButton(onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on SplitSense." +
+                                                (group?.members?.find { it.id == myId }?.upiId
+                                                    ?.let { "\nMy UPI ID: $it" } ?: "")
+                                    )
+                                }
+                                context.startActivity(Intent.createChooser(send, "Send reminder"))
+                            }) { Text("Remind") }
+                        }
+                        // the person paying gets the other person's UPI ID
+                        val upiId = group?.members?.find { it.id == to.userId }?.upiId
+                        if (from.userId == myId && upiId != null) {
+                            TextButton(onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
+                                payWith = upiId
+                            }) { Text("Pay with UPI") }
                         }
                     }
-                ) { Text(if (iOwe) "I paid ${other.userName} ₹$pay" else "${other.userName} paid me ₹$pay") }
+                }
             }
         }
+
+        Spacer(Modifier.height(24.dp))
+        val savedUpi = group?.members?.find { it.id == myId }?.upiId.orEmpty()
+        var myUpi by remember(savedUpi) { mutableStateOf(savedUpi) }
+        OutlinedTextField(
+            value = myUpi, onValueChange = { myUpi = it },
+            label = { Text("Your UPI ID, so friends can pay you") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = !busy && myUpi.trim() != savedUpi &&
+                    myUpi.trim().matches(Regex("^[a-zA-Z0-9._-]+@[a-zA-Z][a-zA-Z0-9]*$")),
+            onClick = {
+                scope.launch { request { Api.service.saveUpi(UpiRequest(myUpi.trim())) } }
+            }
+        ) { Text("Save UPI ID") }
+
+        payWith?.let { UpiAppDialog(it) { payWith = null } }
 
         Spacer(Modifier.height(24.dp))
         PaymentHistory(payments)
@@ -212,6 +283,43 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                 },
                 dismissButton = {
                     TextButton(onClick = { toDelete = null }) { Text("Cancel") }
+                }
+            )
+        }
+
+        // only the person who created the group sees this
+        if (group?.createdBy?.id == myId) {
+            Spacer(Modifier.height(24.dp))
+            TextButton(enabled = !busy, onClick = { confirmDeleteGroup = true }) {
+                Text("Delete group", color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        if (confirmDeleteGroup) {
+            val unpaid = balances.any { it.netBalance.signum() != 0 }
+            AlertDialog(
+                onDismissRequest = { confirmDeleteGroup = false },
+                title = { Text("Delete group?") },
+                text = {
+                    Text(
+                        (if (unpaid) "Some people still owe money. " else "") +
+                                "All expenses and payments will be deleted for everyone."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDeleteGroup = false
+                        scope.launch {
+                            request {
+                                val res = Api.service.deleteGroup(groupId)
+                                if (!res.isSuccessful) throw HttpException(res)
+                                deleted = true
+                            }
+                        }
+                    }) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDeleteGroup = false }) { Text("Cancel") }
                 }
             )
         }

@@ -8,14 +8,16 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.math.BigDecimal
 import java.util.concurrent.TimeUnit
+
 data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val name: String, val email: String, val password: String)
 data class AuthResponse(val token: String, val userId: Long, val name: String, val email: String)
 data class ErrorResponse(val error: String?)
-data class Member(val id: Long, val name: String)
-data class Group(val id: Long, val name: String, val members: List<Member>)
+data class Member(val id: Long, val name: String, val upiId: String? = null)
+data class Group(val id: Long, val name: String, val members: List<Member>, val createdBy: Member? = null)
 data class CreateGroupRequest(val name: String)
 data class AddMemberRequest(val email: String)
+data class UpiRequest(val upiId: String)
 data class Expense(val id: Long, val description: String, val amount: BigDecimal, val paidBy: Member)
 data class CreateExpenseRequest(
     val groupId: Long,
@@ -25,12 +27,11 @@ data class CreateExpenseRequest(
     val participantIds: List<Long>? = null
 )
 data class PaymentUser(val id: Long, val name: String)
-
 data class PaymentItem(
     val id: Long,
     val fromUser: PaymentUser,
     val toUser: PaymentUser,
-    val amount: java.math.BigDecimal,
+    val amount: BigDecimal,
     val paidAt: String
 )
 data class Balance(val userId: Long, val userName: String, val netBalance: BigDecimal)
@@ -45,11 +46,16 @@ interface ApiService {
 
     @GET("health")
     suspend fun health(): okhttp3.ResponseBody
+
     @POST("api/auth/register")
     suspend fun register(@Body body: RegisterRequest): AuthResponse
 
+    @PUT("api/users/me/upi")
+    suspend fun saveUpi(@Body body: UpiRequest): Member
+
     @POST("api/payments")
     suspend fun createPayment(@Body body: CreatePaymentRequest): Payment
+
     @GET("api/groups")
     suspend fun getGroups(): List<Group>
 
@@ -58,6 +64,9 @@ interface ApiService {
 
     @GET("api/groups/{id}")
     suspend fun getGroup(@Path("id") id: Long): Group
+
+    @DELETE("api/groups/{id}")
+    suspend fun deleteGroup(@Path("id") id: Long): retrofit2.Response<Unit>
 
     @POST("api/groups/{id}/members")
     suspend fun addMember(@Path("id") id: Long, @Body body: AddMemberRequest): Group
@@ -77,8 +86,9 @@ interface ApiService {
     @POST("api/expenses")
     suspend fun createExpense(@Body body: CreateExpenseRequest): Expense
 
-    @retrofit2.http.DELETE("api/expenses/{id}")
-    suspend fun deleteExpense(@retrofit2.http.Path("id") id: Long): retrofit2.Response<Unit>
+    @DELETE("api/expenses/{id}")
+    suspend fun deleteExpense(@Path("id") id: Long): retrofit2.Response<Unit>
+
     @GET("api/payments/group/{groupId}")
     suspend fun getPayments(@Path("groupId") groupId: Long): List<PaymentItem>
 }
@@ -86,7 +96,6 @@ interface ApiService {
 
 object Api {
     var token: String? = null
-
 
     // adds the token to every request before it's sent
     private val authInterceptor = Interceptor { chain ->
