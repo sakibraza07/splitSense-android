@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,7 +21,6 @@ import com.google.gson.Gson
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
-import android.widget.Toast
 
 @Composable
 fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
@@ -74,53 +74,109 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     }
 
     LaunchedEffect(groupId) { request {} }
+    LaunchedEffect(error) {   // pop-up message, visible wherever you've scrolled
+        error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
 
-    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+    Column(
+        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // ---------- Header ----------
         TextButton(onClick = onBack) { Text("Back") }
         Text(group?.name ?: "Loading...", style = MaterialTheme.typography.headlineMedium)
-        Text("Members: " + group?.members.orEmpty().joinToString { it.name })
-        Button(
-            enabled = !busy && group != null,
-            onClick = {
-                scope.launch {
-                    request {
-                        val code = Api.service.getInvite(groupId).code
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Join my group \"${group?.name}\" on SplitSense. Invite code: $code"
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        // ---------- Balances ----------
+        Text("Balances", style = MaterialTheme.typography.titleMedium)
+        balances.forEach {
+            val status = when (it.netBalance.signum()) {
+                1 -> "gets back ₹${it.netBalance}"
+                -1 -> "owes ₹${it.netBalance.abs()}"
+                else -> "is settled"
+            }
+            Text(
+                "${it.userName} $status",
+                color = when (it.netBalance.signum()) {
+                    1 -> MaterialTheme.colorScheme.primary
+                    -1 -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+            )
+        }
+        // who pays whom: match the biggest debts with the biggest credits,
+        // so the amounts never add up to more than anyone owes
+        val owers = balances.filter { it.netBalance.signum() < 0 }.sortedBy { it.netBalance }
+        val getters = balances.filter { it.netBalance.signum() > 0 }.sortedByDescending { it.netBalance }
+        val left = getters.map { it.netBalance }.toMutableList()
+        var i = 0
+        owers.forEach { from ->
+            var debt = from.netBalance.abs()
+            while (debt.signum() > 0 && i < getters.size) {
+                val to = getters[i]
+                val pay = debt.min(left[i])
+                debt -= pay
+                left[i] = left[i] - pay
+                if (left[i].signum() == 0) i++
+
+                if (from.userId == myId || to.userId == myId) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Button(
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                scope.launch {
+                                    request {
+                                        Api.service.createPayment(
+                                            CreatePaymentRequest(groupId, from.userId, to.userId, pay)
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                if (from.userId == myId) "I paid ${to.userName} ₹$pay"
+                                else "${from.userName} paid me ₹$pay"
                             )
                         }
-                        context.startActivity(Intent.createChooser(send, "Share invite"))
+                        // only the person receiving the money can remind
+                        if (to.userId == myId) {
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on SplitSense." +
+                                                    (group?.members?.find { it.id == myId }?.upiId
+                                                        ?.let { "\nMy UPI ID: $it" } ?: "")
+                                        )
+                                    }
+                                    context.startActivity(Intent.createChooser(send, "Send reminder"))
+                                }
+                            ) { Text("Remind ${from.userName}") }
+                        }
+                        // the person paying gets the other person's UPI ID
+                        val upiId = group?.members?.find { it.id == to.userId }?.upiId
+                        if (from.userId == myId && upiId != null) {
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
+                                    payWith = upiId to pay.toPlainString()
+                                }
+                            ) { Text("Pay with UPI") }
+                        }
                     }
                 }
             }
-        ) { Text("Share invite") }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())   // loading bar
-        LaunchedEffect(error) {   // pop-up message, visible wherever you've scrolled
-            error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
         }
 
-        OutlinedTextField(
-            value = memberEmail, onValueChange = { memberEmail = it },
-            label = { Text("Add member by email") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            enabled = !busy && memberEmail.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    request {
-                        Api.service.addMember(groupId, AddMemberRequest(memberEmail.trim()))
-                        memberEmail = ""
-                    }
-                }
-            }
-        ) { Text("Add member") }
-
-        Spacer(Modifier.height(24.dp))
+        // ---------- Add expense ----------
+        HorizontalDivider()
+        Text("Add an expense", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = description, onValueChange = { description = it },
             label = { Text("What was it for?") }, singleLine = true,
@@ -152,6 +208,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
 
         Button(
             enabled = !busy && description.isNotBlank() && value != null && sharers.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
             onClick = {
                 scope.launch {
                     request {
@@ -166,101 +223,8 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             }
         ) { Text("Add expense") }
 
-        Spacer(Modifier.height(24.dp))
-        Text("Balances", style = MaterialTheme.typography.titleMedium)
-        balances.forEach {
-            val status = when (it.netBalance.signum()) {
-                1 -> "gets back ₹${it.netBalance}"
-                -1 -> "owes ₹${it.netBalance.abs()}"
-                else -> "is settled"
-            }
-            Text("${it.userName} $status")
-        }
-        // who pays whom: match the biggest debts with the biggest credits,
-        // so the amounts never add up to more than anyone owes
-        val owers = balances.filter { it.netBalance.signum() < 0 }.sortedBy { it.netBalance }
-        val getters = balances.filter { it.netBalance.signum() > 0 }.sortedByDescending { it.netBalance }
-        val left = getters.map { it.netBalance }.toMutableList()
-        var i = 0
-        owers.forEach { from ->
-            var debt = from.netBalance.abs()
-            while (debt.signum() > 0 && i < getters.size) {
-                val to = getters[i]
-                val pay = debt.min(left[i])
-                debt -= pay
-                left[i] = left[i] - pay
-                if (left[i].signum() == 0) i++
-
-                if (from.userId == myId || to.userId == myId) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(
-                            enabled = !busy,
-                            onClick = {
-                                scope.launch {
-                                    request {
-                                        Api.service.createPayment(
-                                            CreatePaymentRequest(groupId, from.userId, to.userId, pay)
-                                        )
-                                    }
-                                }
-                            }
-                        ) {
-                            Text(
-                                if (from.userId == myId) "I paid ${to.userName} ₹$pay"
-                                else "${from.userName} paid me ₹$pay"
-                            )
-                        }
-                        // only the person receiving the money can remind
-                        if (to.userId == myId) {
-                            TextButton(onClick = {
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on SplitSense." +
-                                                (group?.members?.find { it.id == myId }?.upiId
-                                                    ?.let { "\nMy UPI ID: $it" } ?: "")
-                                    )
-                                }
-                                context.startActivity(Intent.createChooser(send, "Send reminder"))
-                            }) { Text("Remind") }
-                        }
-                        // the person paying gets the other person's UPI ID
-                        val upiId = group?.members?.find { it.id == to.userId }?.upiId
-                        if (from.userId == myId && upiId != null) {
-                            TextButton(onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
-                                payWith = upiId to pay.toPlainString()
-                            }) { Text("Pay with UPI") }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-        val savedUpi = group?.members?.find { it.id == myId }?.upiId.orEmpty()
-        var myUpi by remember(savedUpi) { mutableStateOf(savedUpi) }
-        OutlinedTextField(
-            value = myUpi, onValueChange = { myUpi = it },
-            label = { Text("Your UPI ID, so friends can pay you") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            enabled = !busy && myUpi.trim() != savedUpi &&
-                    myUpi.trim().matches(Regex("^[a-zA-Z0-9._-]+@[a-zA-Z][a-zA-Z0-9]*$")),
-            onClick = {
-                scope.launch { request { Api.service.saveUpi(UpiRequest(myUpi.trim())) } }
-            }
-        ) { Text("Save UPI ID") }
-
-        payWith?.let { (id, amt) -> UpiAppDialog(id, amt) { payWith = null } }
-
-        Spacer(Modifier.height(24.dp))
-        PaymentHistory(payments)
-
-        Spacer(Modifier.height(24.dp))
+        // ---------- Expenses ----------
+        HorizontalDivider()
         Text("Expenses", style = MaterialTheme.typography.titleMedium)
         if (expenses.isEmpty() && !busy) Text("No expenses yet. Add your first one above.")
         expenses.forEach { e ->
@@ -269,6 +233,81 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                 TextButton(enabled = !busy, onClick = { toDelete = e }) { Text("Delete") }
             }
         }
+
+        // ---------- Payment history ----------
+        HorizontalDivider()
+        PaymentHistory(payments)
+
+        // ---------- Members ----------
+        HorizontalDivider()
+        Text("Members", style = MaterialTheme.typography.titleMedium)
+        Text(group?.members.orEmpty().joinToString { it.name })
+        Button(
+            enabled = !busy && group != null,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                scope.launch {
+                    request {
+                        val code = Api.service.getInvite(groupId).code
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Join my group \"${group?.name}\" on SplitSense. Invite code: $code"
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share invite"))
+                    }
+                }
+            }
+        ) { Text("Share invite") }
+        OutlinedTextField(
+            value = memberEmail, onValueChange = { memberEmail = it },
+            label = { Text("Add member by email") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedButton(
+            enabled = !busy && memberEmail.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                scope.launch {
+                    request {
+                        Api.service.addMember(groupId, AddMemberRequest(memberEmail.trim()))
+                        memberEmail = ""
+                    }
+                }
+            }
+        ) { Text("Add member") }
+
+        // ---------- Your UPI ID ----------
+        HorizontalDivider()
+        val savedUpi = group?.members?.find { it.id == myId }?.upiId.orEmpty()
+        var myUpi by remember(savedUpi) { mutableStateOf(savedUpi) }
+        OutlinedTextField(
+            value = myUpi, onValueChange = { myUpi = it },
+            label = { Text("Your UPI ID, so friends can pay you") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedButton(
+            enabled = !busy && myUpi.trim() != savedUpi &&
+                    myUpi.trim().matches(Regex("^[a-zA-Z0-9._-]+@[a-zA-Z][a-zA-Z0-9]*$")),
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                scope.launch { request { Api.service.saveUpi(UpiRequest(myUpi.trim())) } }
+            }
+        ) { Text("Save UPI ID") }
+
+        // only the person who created the group sees this
+        if (group?.createdBy?.id == myId) {
+            HorizontalDivider()
+            TextButton(enabled = !busy, onClick = { confirmDeleteGroup = true }) {
+                Text("Delete group", color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        // ---------- Pop-ups ----------
+        payWith?.let { (id, amt) -> UpiAppDialog(id, amt) { payWith = null } }
 
         toDelete?.let { e ->
             AlertDialog(
@@ -290,14 +329,6 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                     TextButton(onClick = { toDelete = null }) { Text("Cancel") }
                 }
             )
-        }
-
-        // only the person who created the group sees this
-        if (group?.createdBy?.id == myId) {
-            Spacer(Modifier.height(24.dp))
-            TextButton(enabled = !busy, onClick = { confirmDeleteGroup = true }) {
-                Text("Delete group", color = MaterialTheme.colorScheme.error)
-            }
         }
 
         if (confirmDeleteGroup) {
