@@ -9,7 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-
+import android.content.Context
+import android.widget.Toast
 private val upiApps = listOf(
     "Google Pay" to "com.google.android.apps.nbu.paisa.user",
     "PhonePe" to "com.phonepe.app",
@@ -32,6 +33,12 @@ fun UpiAppDialog(upiId: String, amount: String, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Paste $upiId in your UPI app and pay ₹$amount. Then come back and tap \"I paid\".")
                 // pre-fills the ID and amount, but some apps decline this for personal IDs
+                Text(upiId)
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("UPI ID", upiId))
+                    Toast.makeText(context, "UPI ID copied", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy UPI ID") }
                 TextButton(onClick = {
                     val uri = Uri.parse("upi://pay").buildUpon()
                         .appendQueryParameter("pa", upiId)
