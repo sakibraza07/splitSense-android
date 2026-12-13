@@ -20,6 +20,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import android.widget.Toast
 
 @Composable
 fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> Unit, modifier: Modifier = Modifier) {
@@ -96,7 +97,10 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                 }
             }
         ) { Text("Share invite") }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())   // loading bar
+        LaunchedEffect(error) {   // pop-up message, visible wherever you've scrolled
+            error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        }
 
         OutlinedTextField(
             value = memberEmail, onValueChange = { memberEmail = it },
@@ -258,6 +262,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
 
         Spacer(Modifier.height(24.dp))
         Text("Expenses", style = MaterialTheme.typography.titleMedium)
+        if (expenses.isEmpty() && !busy) Text("No expenses yet. Add your first one above.")
         expenses.forEach { e ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${e.description}: ₹${e.amount}, paid by ${e.paidBy.name}", Modifier.weight(1f))
