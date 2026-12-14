@@ -20,6 +20,7 @@ fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier:
     var joinCode by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var openId by remember { mutableStateOf<Long?>(null) }   // which group is open
+    var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     openId?.let { id ->
@@ -45,7 +46,15 @@ fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier:
 
     Column(modifier.fillMaxSize().padding(24.dp)) {
         Text("Welcome, $userName! Your user ID is $userId")
-        TextButton(onClick = onLogout) { Text("Log out") }
+        Row {
+            TextButton(onClick = onLogout) { Text("Log out") }
+            TextButton(onClick = { confirmDelete = true }) {
+                Text("Delete account", color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (confirmDelete) {
+            DeleteAccountDialog(onDismiss = { confirmDelete = false }, onDeleted = onLogout)
+        }
 
         OutlinedTextField(
             value = newName, onValueChange = { newName = it },

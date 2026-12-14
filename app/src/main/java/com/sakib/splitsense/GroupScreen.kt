@@ -29,7 +29,6 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     var balances by remember { mutableStateOf(listOf<Balance>()) }
     var description by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var memberEmail by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var excluded by remember { mutableStateOf(setOf<Long>()) }   // unticked people
@@ -192,7 +191,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         val value = amount.toBigDecimalOrNull()?.takeIf { it.signum() > 0 && it.scale() in 0..2 }
 
         Text("Split between:")
-        val members = group?.members.orEmpty()
+        val members = group?.members.orEmpty().filter { !it.deleted }
         members.forEach { m ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
@@ -241,7 +240,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
         // ---------- Members ----------
         HorizontalDivider()
         Text("Members", style = MaterialTheme.typography.titleMedium)
-        Text(group?.members.orEmpty().joinToString { it.name })
+        Text(members.joinToString { it.name })
         Button(
             enabled = !busy && group != null,
             modifier = Modifier.fillMaxWidth(),
@@ -261,24 +260,6 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                 }
             }
         ) { Text("Share invite") }
-        OutlinedTextField(
-            value = memberEmail, onValueChange = { memberEmail = it },
-            label = { Text("Add member by email") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedButton(
-            enabled = !busy && memberEmail.isNotBlank(),
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                scope.launch {
-                    request {
-                        Api.service.addMember(groupId, AddMemberRequest(memberEmail.trim()))
-                        memberEmail = ""
-                    }
-                }
-            }
-        ) { Text("Add member") }
 
         // ---------- Your UPI ID ----------
         HorizontalDivider()

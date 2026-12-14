@@ -13,10 +13,9 @@ data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val name: String, val email: String, val password: String)
 data class AuthResponse(val token: String, val userId: Long, val name: String, val email: String)
 data class ErrorResponse(val error: String?)
-data class Member(val id: Long, val name: String, val upiId: String? = null)
+data class Member(val id: Long, val name: String, val upiId: String? = null, val deleted: Boolean = false)
 data class Group(val id: Long, val name: String, val members: List<Member>, val createdBy: Member? = null)
 data class CreateGroupRequest(val name: String)
-data class AddMemberRequest(val email: String)
 data class UpiRequest(val upiId: String)
 data class Expense(val id: Long, val description: String, val amount: BigDecimal, val paidBy: Member)
 data class CreateExpenseRequest(
@@ -39,6 +38,7 @@ data class CreatePaymentRequest(val groupId: Long, val fromUserId: Long, val toU
 data class Payment(val id: Long)
 data class InviteCode(val code: String)
 data class JoinGroupRequest(val code: String)
+data class DeleteAccountRequest(val password: String)
 
 interface ApiService {
     @POST("api/auth/login")
@@ -52,6 +52,9 @@ interface ApiService {
 
     @PUT("api/users/me/upi")
     suspend fun saveUpi(@Body body: UpiRequest): Member
+
+    @POST("api/users/me/delete")
+    suspend fun deleteAccount(@Body body: DeleteAccountRequest): retrofit2.Response<Unit>
 
     @POST("api/payments")
     suspend fun createPayment(@Body body: CreatePaymentRequest): Payment
@@ -67,9 +70,6 @@ interface ApiService {
 
     @DELETE("api/groups/{id}")
     suspend fun deleteGroup(@Path("id") id: Long): retrofit2.Response<Unit>
-
-    @POST("api/groups/{id}/members")
-    suspend fun addMember(@Path("id") id: Long, @Body body: AddMemberRequest): Group
 
     @GET("api/groups/{id}/invite")
     suspend fun getInvite(@Path("id") id: Long): InviteCode
