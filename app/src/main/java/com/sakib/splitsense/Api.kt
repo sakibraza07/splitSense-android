@@ -40,6 +40,8 @@ data class InviteCode(val code: String)
 data class JoinGroupRequest(val code: String)
 data class DeleteAccountRequest(val password: String)
 
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
 interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
@@ -56,6 +58,8 @@ interface ApiService {
     @POST("api/users/me/delete")
     suspend fun deleteAccount(@Body body: DeleteAccountRequest): retrofit2.Response<Unit>
 
+    @POST("api/users/me/password")
+    suspend fun changePassword(@Body body: ChangePasswordRequest): retrofit2.Response<Unit>
     @POST("api/payments")
     suspend fun createPayment(@Body body: CreatePaymentRequest): Payment
 

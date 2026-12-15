@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
@@ -14,19 +15,17 @@ import retrofit2.HttpException
 import java.io.IOException
 
 @Composable
-fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier: Modifier = Modifier) {
-    var groups by remember { mutableStateOf(listOf<Group>()) }
+fun GroupsScreen(
+    groups: List<Group>,
+    onGroupsChange: (List<Group>) -> Unit,
+    onOpen: (Long) -> Unit,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var newName by remember { mutableStateOf("") }
     var joinCode by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var openId by remember { mutableStateOf<Long?>(null) }   // which group is open
-    var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-
-    openId?.let { id ->
-        GroupScreen(id, userId, onBack = { openId = null }, onLogout = onLogout, modifier = modifier)
-        return
-    }
 
     suspend fun request(block: suspend () -> Unit) {
         try {
@@ -42,60 +41,79 @@ fun GroupsScreen(userName: String, userId: Long, onLogout: () -> Unit, modifier:
         }
     }
 
-    LaunchedEffect(Unit) { request { groups = Api.service.getGroups() } }
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Text("Your groups", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(16.dp))
 
-    Column(modifier.fillMaxSize().padding(24.dp)) {
-        Text("Welcome, $userName! Your user ID is $userId")
-        Row {
-            TextButton(onClick = onLogout) { Text("Log out") }
-            TextButton(onClick = { confirmDelete = true }) {
-                Text("Delete account", color = MaterialTheme.colorScheme.error)
-            }
-        }
-        if (confirmDelete) {
-            DeleteAccountDialog(onDismiss = { confirmDelete = false }, onDeleted = onLogout)
-        }
-
-        OutlinedTextField(
-            value = newName, onValueChange = { newName = it },
-            label = { Text("New group name") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            enabled = newName.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    request {
-                        groups = groups + Api.service.createGroup(CreateGroupRequest(newName.trim()))
-                        newName = ""
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = newName, onValueChange = { newName = it },
+                label = { Text("New group name") }, singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            FilledTonalButton(
+                enabled = newName.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        request {
+                            onGroupsChange(groups + Api.service.createGroup(CreateGroupRequest(newName.trim())))
+                            newName = ""
+                        }
                     }
                 }
-            }
-        ) { Text("Create group") }
+            ) { Text("Create") }
+        }
 
-        OutlinedTextField(
-            value = joinCode, onValueChange = { joinCode = it },
-            label = { Text("Invite code") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            enabled = joinCode.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    request {
-                        val joined = Api.service.joinGroup(JoinGroupRequest(joinCode.trim()))
-                        groups = groups.filter { it.id != joined.id } + joined  // no duplicates
-                        joinCode = ""
+        Spacer(Modifier.height(8.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = joinCode, onValueChange = { joinCode = it },
+                label = { Text("Invite code") }, singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            FilledTonalButton(
+                enabled = joinCode.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        request {
+                            val joined = Api.service.joinGroup(JoinGroupRequest(joinCode.trim()))
+                            onGroupsChange(groups.filter { it.id != joined.id } + joined)
+                            joinCode = ""
+                        }
                     }
                 }
-            }
-        ) { Text("Join group") }
+            ) { Text("Join") }
+        }
 
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colorScheme.error)
+        }
 
-        LazyColumn {
-            items(groups) {
-                Text(it.name, Modifier.fillMaxWidth().clickable { openId = it.id }.padding(vertical = 12.dp))
+        Spacer(Modifier.height(16.dp))
+
+        if (groups.isEmpty()) {
+            Text(
+                "No groups yet. Create one above or join with an invite code.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(groups) { g ->
+                Card(Modifier.fillMaxWidth().clickable { onOpen(g.id) }) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(g.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${g.members.size} members",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

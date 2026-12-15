@@ -43,17 +43,15 @@ class MainActivity : ComponentActivity() {
                         )
                         else -> {
                             Api.token = current.token
-                            GroupsScreen(
-                                userName = current.name,
-                                userId = current.userId,
+                            HomeScreen(
+                                user = current,
                                 onLogout = {
                                     scope.launch {
                                         tokenStore.clear()
                                         Api.token = null
                                         user = null
                                     }
-                                },
-                                modifier = padded
+                                }
                             )
                         }
                     }
