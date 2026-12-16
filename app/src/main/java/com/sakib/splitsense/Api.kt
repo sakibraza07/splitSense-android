@@ -106,6 +106,9 @@ interface ApiService {
 
     @DELETE("api/users/me/avatar")
     suspend fun deleteAvatar(): retrofit2.Response<Unit>
+
+    @GET("api/users/{id}/avatar")
+    suspend fun getUserAvatar(@Path("id") id: Long): retrofit2.Response<okhttp3.ResponseBody>
 }
 
 

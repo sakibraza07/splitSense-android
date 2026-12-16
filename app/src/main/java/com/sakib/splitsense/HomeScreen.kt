@@ -37,13 +37,17 @@ fun HomeScreen(user: AuthResponse, onLogout: () -> Unit, modifier: Modifier = Mo
         }
     }
 
-    // load the profile photo once (a 404 just means no photo yet)
+    // load my own photo once (a 404 just means no photo yet)
     LaunchedEffect(Unit) {
+        AvatarCache.clear()   // start fresh, so other people's new photos show up
         try {
             val res = Api.service.getAvatar()
             val bytes = res.body()?.bytes()
             if (res.isSuccessful && bytes != null) {
                 photo = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                AvatarCache.set(user.userId, photo)
+            } else if (res.code() == 404) {
+                AvatarCache.set(user.userId, null)
             }
         } catch (e: Exception) {
         }
@@ -90,7 +94,10 @@ fun HomeScreen(user: AuthResponse, onLogout: () -> Unit, modifier: Modifier = Mo
                 user = user,
                 groups = groups,
                 photo = photo,
-                onPhotoChange = { photo = it },
+                onPhotoChange = {
+                    photo = it
+                    AvatarCache.set(user.userId, it)
+                },
                 onLogout = onLogout,
                 modifier = body
             )
