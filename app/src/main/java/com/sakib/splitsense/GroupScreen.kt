@@ -143,7 +143,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                     else -> "settled" to MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(b.userName, 36.dp)
+                    UserAvatar(b.userId, b.userName, 36.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(
                         b.userName + if (b.userId == myId) " (you)" else "",
@@ -313,7 +313,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                members.forEach { Avatar(it.name, 44.dp) }
+                members.forEach { UserAvatar(it.id, it.name, 44.dp) }
             }
             Text(
                 members.joinToString { it.name },
