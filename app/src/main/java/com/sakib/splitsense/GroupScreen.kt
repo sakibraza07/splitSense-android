@@ -92,6 +92,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
     }
 
     val members = group?.members.orEmpty().filter { !it.deleted }
+    val deletedIds = group?.members.orEmpty().filter { it.deleted }.map { it.id }.toSet()
 
     // who pays whom: match the biggest debts with the biggest credits,
     // so the amounts never add up to more than anyone owes
@@ -136,7 +137,8 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             if (balances.isEmpty()) {
                 Text("Nothing to show yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            balances.forEach { b ->
+            // a deleted account that is already settled has nothing left to show
+            balances.filter { !(it.userId in deletedIds && it.netBalance.signum() == 0) }.forEach { b ->
                 val (label, tint) = when (b.netBalance.signum()) {
                     1 -> "gets ₹${b.netBalance}" to MaterialTheme.colorScheme.primary
                     -1 -> "owes ₹${b.netBalance.abs()}" to MaterialTheme.colorScheme.error
@@ -159,57 +161,85 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
             SectionCard("Settle up") {
                 myTransfers.forEach { (from, to, pay) ->
                     val iPay = from.userId == myId
-                    Text(
-                        if (iPay) "You owe ${to.userName} ₹$pay" else "${from.userName} owes you ₹$pay",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Button(
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            scope.launch {
-                                request {
-                                    Api.service.createPayment(
-                                        CreatePaymentRequest(groupId, from.userId, to.userId, pay)
-                                    )
-                                }
-                            }
-                        }
-                    ) {
+                    val other = if (iPay) to else from
+
+                    if (other.userId in deletedIds) {
+                        // the other person deleted their account, so nobody can be paid: just clear it
                         Text(
-                            if (iPay) "I paid ${to.userName} ₹$pay"
-                            else "${from.userName} paid me ₹$pay"
+                            if (iPay) "You owe a deleted account ₹$pay" else "A deleted account owes you ₹$pay",
+                            style = MaterialTheme.typography.titleSmall
                         )
-                    }
-                    // only the person receiving the money can remind
-                    if (to.userId == myId) {
+                        Text(
+                            "That account no longer exists. Clearing removes this balance from the group.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         OutlinedButton(
+                            enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on SplitSense." +
-                                                (group?.members?.find { it.id == myId }?.upiId
-                                                    ?.let { "\nMy UPI ID: $it" } ?: "")
-                                    )
+                                scope.launch {
+                                    request {
+                                        Api.service.createPayment(
+                                            CreatePaymentRequest(groupId, from.userId, to.userId, pay)
+                                        )
+                                    }
                                 }
-                                context.startActivity(Intent.createChooser(send, "Send reminder"))
                             }
-                        ) { Text("Remind ${from.userName}") }
-                    }
-                    // the person paying gets the other person's UPI ID
-                    val upiId = group?.members?.find { it.id == to.userId }?.upiId
-                    if (iPay && upiId != null) {
-                        OutlinedButton(
+                        ) { Text("Clear ₹$pay") }
+                    } else {
+                        Text(
+                            if (iPay) "You owe ${to.userName} ₹$pay" else "${from.userName} owes you ₹$pay",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Button(
+                            enabled = !busy,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
-                                payWith = upiId to pay.toPlainString()
+                                scope.launch {
+                                    request {
+                                        Api.service.createPayment(
+                                            CreatePaymentRequest(groupId, from.userId, to.userId, pay)
+                                        )
+                                    }
+                                }
                             }
-                        ) { Text("Pay with UPI") }
+                        ) {
+                            Text(
+                                if (iPay) "I paid ${to.userName} ₹$pay"
+                                else "${from.userName} paid me ₹$pay"
+                            )
+                        }
+                        // only the person receiving the money can remind
+                        if (to.userId == myId) {
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on SplitSense." +
+                                                    (group?.members?.find { it.id == myId }?.upiId
+                                                        ?.let { "\nMy UPI ID: $it" } ?: "")
+                                        )
+                                    }
+                                    context.startActivity(Intent.createChooser(send, "Send reminder"))
+                                }
+                            ) { Text("Remind ${from.userName}") }
+                        }
+                        // the person paying gets the other person's UPI ID
+                        val upiId = group?.members?.find { it.id == to.userId }?.upiId
+                        if (iPay && upiId != null) {
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("UPI ID", upiId))
+                                    payWith = upiId to pay.toPlainString()
+                                }
+                            ) { Text("Pay with UPI") }
+                        }
                     }
                 }
             }
