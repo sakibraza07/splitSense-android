@@ -1,5 +1,7 @@
 package com.sakib.splitsense
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -21,6 +23,7 @@ fun HomeScreen(user: AuthResponse, onLogout: () -> Unit, modifier: Modifier = Mo
     var tab by rememberSaveable { mutableStateOf(0) }          // 0 = Groups, 1 = Profile
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var groups by remember { mutableStateOf(listOf<Group>()) }
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
 
     // load groups at start, and again every time you come back from a group
     LaunchedEffect(openId) {
@@ -31,6 +34,18 @@ fun HomeScreen(user: AuthResponse, onLogout: () -> Unit, modifier: Modifier = Mo
                 if (e.code() == 401) onLogout()
             } catch (e: IOException) {
             }
+        }
+    }
+
+    // load the profile photo once (a 404 just means no photo yet)
+    LaunchedEffect(Unit) {
+        try {
+            val res = Api.service.getAvatar()
+            val bytes = res.body()?.bytes()
+            if (res.isSuccessful && bytes != null) {
+                photo = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+        } catch (e: Exception) {
         }
     }
 
@@ -74,6 +89,8 @@ fun HomeScreen(user: AuthResponse, onLogout: () -> Unit, modifier: Modifier = Mo
             else -> ProfileScreen(
                 user = user,
                 groups = groups,
+                photo = photo,
+                onPhotoChange = { photo = it },
                 onLogout = onLogout,
                 modifier = body
             )

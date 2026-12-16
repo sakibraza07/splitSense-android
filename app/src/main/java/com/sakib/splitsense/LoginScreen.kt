@@ -2,15 +2,21 @@ package com.sakib.splitsense
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -23,6 +29,7 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -40,19 +47,41 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(72.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("₹", fontSize = 36.sp, color = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("SplitSense", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text(
-            if (isRegister) "Create account" else "Log in to SplitSense",
-            style = MaterialTheme.typography.headlineMedium
+            "Split bills with friends, without the awkward math",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(32.dp))
+
+        Text(
+            if (isRegister) "Create account" else "Log in",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.align(Alignment.Start)
+        )
+        Spacer(Modifier.height(16.dp))
 
         if (isRegister) {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
                 label = { Text("Name") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
@@ -61,7 +90,7 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
         OutlinedTextField(
             value = email, onValueChange = { email = it },
             label = { Text("Email") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(12.dp))
@@ -69,14 +98,19 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
         OutlinedTextField(
             value = password, onValueChange = { password = it },
             label = { Text("Password") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            trailingIcon = {
+                TextButton(onClick = { showPassword = !showPassword }) {
+                    Text(if (showPassword) "Hide" else "Show")
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         )
 
         error?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, color = MaterialTheme.colorScheme.error)
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Start))
         }
         Spacer(Modifier.height(24.dp))
 
@@ -101,7 +135,7 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
                 }
             },
             enabled = canSubmit,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             else Text(if (isRegister) "Sign up" else "Log in")
@@ -109,10 +143,8 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
 
         SlowLoadingNote(loading)
 
-        TextButton(
-            onClick = { isRegister = !isRegister; error = null },
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) {
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { isRegister = !isRegister; error = null }) {
             Text(if (isRegister) "Already have an account? Log in" else "New here? Create an account")
         }
     }
@@ -131,7 +163,11 @@ fun SlowLoadingNote(isLoading: Boolean) {
     }
     if (isLoading && slow) {
         Spacer(Modifier.height(12.dp))
-        Text("Waking up the server, this can take up to a minute…")
+        Text(
+            "Waking up the server, this can take up to a minute…",
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

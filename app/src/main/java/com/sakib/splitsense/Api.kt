@@ -8,6 +8,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.math.BigDecimal
 import java.util.concurrent.TimeUnit
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 
 data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val name: String, val email: String, val password: String)
@@ -95,6 +98,14 @@ interface ApiService {
 
     @GET("api/payments/group/{groupId}")
     suspend fun getPayments(@Path("groupId") groupId: Long): List<PaymentItem>
+    @PUT("api/users/me/avatar")
+    suspend fun uploadAvatar(@Body body: RequestBody): retrofit2.Response<Unit>
+
+    @GET("api/users/me/avatar")
+    suspend fun getAvatar(): retrofit2.Response<okhttp3.ResponseBody>
+
+    @DELETE("api/users/me/avatar")
+    suspend fun deleteAvatar(): retrofit2.Response<Unit>
 }
 
 

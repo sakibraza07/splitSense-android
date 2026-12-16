@@ -105,13 +105,20 @@ fun GroupsScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(groups) { g ->
                 Card(Modifier.fillMaxWidth().clickable { onOpen(g.id) }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(g.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "${g.members.size} members",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Avatar(g.name, 44.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(g.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${g.members.size} members",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
