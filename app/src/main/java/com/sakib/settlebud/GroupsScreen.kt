@@ -30,6 +30,7 @@ fun GroupsScreen(
     var newName by remember { mutableStateOf("") }
     var joinCode by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var showJoin by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var totals by remember { mutableStateOf<Pair<BigDecimal, BigDecimal>?>(null) }   // you get, you owe
 
@@ -68,8 +69,45 @@ fun GroupsScreen(
         }
     }
 
+    if (showJoin) {
+        AlertDialog(
+            onDismissRequest = { showJoin = false; joinCode = ""; error = null },
+            title = { Text("Join a group") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = joinCode, onValueChange = { joinCode = it },
+                        label = { Text("Invite code") }, singleLine = true
+                    )
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = joinCode.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            request {
+                                val joined = Api.service.joinGroup(JoinGroupRequest(joinCode.trim()))
+                                onGroupsChange(groups.filter { it.id != joined.id } + joined)
+                                joinCode = ""
+                                showJoin = false
+                            }
+                        }
+                    }
+                ) { Text("Join") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showJoin = false; joinCode = ""; error = null }) { Text("Cancel") }
+            }
+        )
+    }
+
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Text("Your groups", style = MaterialTheme.typography.headlineMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Your groups", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = { error = null; showJoin = true }) { Text("Join group") }
+        }
         Spacer(Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -111,30 +149,7 @@ fun GroupsScreen(
             ) { Text("Create") }
         }
 
-        Spacer(Modifier.height(8.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = joinCode, onValueChange = { joinCode = it },
-                label = { Text("Invite code") }, singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            FilledTonalButton(
-                enabled = joinCode.isNotBlank(),
-                onClick = {
-                    scope.launch {
-                        request {
-                            val joined = Api.service.joinGroup(JoinGroupRequest(joinCode.trim()))
-                            onGroupsChange(groups.filter { it.id != joined.id } + joined)
-                            joinCode = ""
-                        }
-                    }
-                }
-            ) { Text("Join") }
-        }
-
-        error?.let {
+        error?.takeIf { !showJoin }?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error)
         }
@@ -143,7 +158,7 @@ fun GroupsScreen(
 
         if (groups.isEmpty()) {
             Text(
-                "No groups yet. Create one above or join with an invite code.",
+                "No groups yet. Create one above or tap Join group.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
