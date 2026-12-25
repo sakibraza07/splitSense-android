@@ -10,12 +10,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
+import java.math.BigDecimal
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
 @Composable
 fun GroupsScreen(
+    userId: Long,
     groups: List<Group>,
     onGroupsChange: (List<Group>) -> Unit,
     onOpen: (Long) -> Unit,
@@ -26,6 +31,28 @@ fun GroupsScreen(
     var joinCode by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var totals by remember { mutableStateOf<Pair<BigDecimal, BigDecimal>?>(null) }   // you get, you owe
+
+    // add up my balance from every group
+    LaunchedEffect(groups) {
+        totals = null
+        try {
+            val mine = coroutineScope {
+                groups.map { g ->
+                    async {
+                        Api.service.getBalances(g.id).find { it.userId == userId }?.netBalance ?: BigDecimal.ZERO
+                    }
+                }.awaitAll()
+            }
+            val gets = mine.filter { it.signum() > 0 }.fold(BigDecimal.ZERO, BigDecimal::add)
+            val owes = mine.filter { it.signum() < 0 }.fold(BigDecimal.ZERO, BigDecimal::add).abs()
+            totals = gets to owes
+        } catch (e: HttpException) {
+            if (e.code() == 401) onLogout()
+        } catch (e: IOException) {
+            // leave the totals blank rather than show a wrong number
+        }
+    }
 
     suspend fun request(block: suspend () -> Unit) {
         try {
@@ -43,6 +70,25 @@ fun GroupsScreen(
 
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
         Text("Your groups", style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(16.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                Triple("You get", totals?.first, MaterialTheme.colorScheme.primary),
+                Triple("You owe", totals?.second, MaterialTheme.colorScheme.error)
+            ).forEach { (label, amount, color) ->
+                Card(Modifier.weight(1f)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            amount?.let { "₹" + it.toPlainString() } ?: "…",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = color
+                        )
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -84,6 +84,7 @@ fun HomeScreen(user: AuthResponse, onLogout: () -> Unit, modifier: Modifier = Mo
                 modifier = body
             )
             tab == 0 -> GroupsScreen(
+                userId = user.userId,
                 groups = groups,
                 onGroupsChange = { groups = it },
                 onOpen = { openId = it },
