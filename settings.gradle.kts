@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SplitSense"
+rootProject.name = "settleBud"
 include(":app")

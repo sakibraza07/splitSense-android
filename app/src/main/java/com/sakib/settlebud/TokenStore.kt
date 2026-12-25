@@ -1,4 +1,4 @@
-package com.sakib.splitsense
+package com.sakib.settlebud
 
 import android.content.Context
 import androidx.datastore.preferences.core.*

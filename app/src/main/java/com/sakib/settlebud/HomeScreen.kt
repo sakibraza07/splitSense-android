@@ -1,4 +1,4 @@
-package com.sakib.splitsense
+package com.sakib.settlebud
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

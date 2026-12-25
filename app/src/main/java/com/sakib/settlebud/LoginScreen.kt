@@ -1,4 +1,4 @@
-package com.sakib.splitsense
+package com.sakib.settlebud
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -61,7 +61,7 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("SplitSense", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text("settleBud", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text(
             "Split bills with friends, without the awkward math",
             style = MaterialTheme.typography.bodyMedium,

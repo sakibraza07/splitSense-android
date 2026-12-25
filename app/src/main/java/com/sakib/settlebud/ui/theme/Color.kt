@@ -1,4 +1,4 @@
-package com.sakib.splitsense.ui.theme
+package com.sakib.settlebud.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

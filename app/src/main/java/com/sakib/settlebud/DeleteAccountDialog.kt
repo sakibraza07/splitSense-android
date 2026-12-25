@@ -1,4 +1,4 @@
-package com.sakib.splitsense
+package com.sakib.settlebud
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions

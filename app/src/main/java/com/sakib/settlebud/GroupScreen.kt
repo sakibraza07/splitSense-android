@@ -1,4 +1,4 @@
-package com.sakib.splitsense
+package com.sakib.settlebud
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -219,7 +219,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on SplitSense." +
+                                            "Hi ${from.userName}, a reminder that you owe me ₹$pay in \"${group?.name}\" on settleBud." +
                                                     (group?.members?.find { it.id == myId }?.upiId
                                                         ?.let { "\nMy UPI ID: $it" } ?: "")
                                         )
@@ -361,7 +361,7 @@ fun GroupScreen(groupId: Long, myId: Long, onBack: () -> Unit, onLogout: () -> U
                                 type = "text/plain"
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Join my group \"${group?.name}\" on SplitSense. Invite code: $code"
+                                    "Join my group \"${group?.name}\" on settleBud. Invite code: $code"
                                 )
                             }
                             context.startActivity(Intent.createChooser(send, "Share invite"))

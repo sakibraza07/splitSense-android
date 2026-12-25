@@ -5,13 +5,13 @@ plugins {
 }
 
 android {
-    namespace = "com.sakib.splitsense"
+    namespace = "com.sakib.settlebud"
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId = "com.sakib.splitsense"
+        applicationId = "com.sakib.settlebud"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

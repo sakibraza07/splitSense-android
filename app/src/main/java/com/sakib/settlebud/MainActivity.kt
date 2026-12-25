@@ -1,4 +1,4 @@
-package com.sakib.splitsense
+package com.sakib.settlebud
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import com.sakib.splitsense.ui.theme.SplitSenseTheme
+import com.sakib.settlebud.ui.theme.SettleBudTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val tokenStore = TokenStore(applicationContext)
         setContent {
-            SplitSenseTheme {
+            SettleBudTheme {
                 var user by remember { mutableStateOf<AuthResponse?>(null) }
                 var checking by remember { mutableStateOf(true) }
                 val scope = rememberCoroutineScope()
