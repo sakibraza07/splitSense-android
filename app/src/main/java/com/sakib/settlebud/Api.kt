@@ -12,6 +12,8 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
+data class ForgotRequest(val email: String)
+data class ResetRequest(val email: String, val code: String, val newPassword: String)
 data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val name: String, val email: String, val password: String)
 data class AuthResponse(val token: String, val userId: Long, val name: String, val email: String)
@@ -48,6 +50,12 @@ data class ChangePasswordRequest(val currentPassword: String, val newPassword: S
 interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
+
+    @POST("api/auth/forgot")
+    suspend fun forgotPassword(@Body body: ForgotRequest): retrofit2.Response<Unit>
+
+    @POST("api/auth/reset")
+    suspend fun resetPassword(@Body body: ResetRequest): retrofit2.Response<Unit>
 
     @GET("health")
     suspend fun health(): okhttp3.ResponseBody

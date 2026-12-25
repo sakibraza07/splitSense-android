@@ -37,6 +37,8 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var showForgot by remember { mutableStateOf(false) }
+    if (showForgot) ForgotPasswordDialog(email, onDismiss = { showForgot = false })
 
     val canSubmit = !loading && email.isNotBlank() && password.isNotBlank() &&
             (!isRegister || name.isNotBlank())
@@ -107,6 +109,12 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
             },
             modifier = Modifier.fillMaxWidth()
         )
+
+        if (!isRegister) {
+            TextButton(onClick = { showForgot = true }, modifier = Modifier.align(Alignment.End)) {
+                Text("Forgot password?")
+            }
+        }
 
         error?.let {
             Spacer(Modifier.height(12.dp))
