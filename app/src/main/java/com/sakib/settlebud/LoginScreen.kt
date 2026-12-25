@@ -1,5 +1,9 @@
 package com.sakib.settlebud
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,15 +55,11 @@ fun LoginScreen(onLoggedIn: (AuthResponse) -> Unit, modifier: Modifier = Modifie
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(72.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("₹", fontSize = 36.sp, color = MaterialTheme.colorScheme.onPrimary)
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.logo_buddies),
+            contentDescription = "settleBud logo",
+            modifier = Modifier.size(120.dp).clip(RoundedCornerShape(24.dp))
+        )
         Spacer(Modifier.height(16.dp))
         Text("settleBud", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text(
